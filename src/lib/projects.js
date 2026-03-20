@@ -1,0 +1,38 @@
+export const projects = [
+  {
+    title: "CosmicChat",
+    description: "A real-time chat application with end-to-end encryption, custom emoji reactions, and a stunning space-themed UI.",
+    tech: ["React", "Node.js", "Socket.io", "MongoDB", "Tailwind"],
+    github: "https://github.com/ninju10",
+    live: "#",
+    color: "#8B5CF6",
+    featured: true,
+  },
+  {
+    title: "DevFlow",
+    description: "A developer productivity dashboard that tracks GitHub activity, manages todos, and visualizes coding stats in real time.",
+    tech: ["React", "GitHub API", "Recharts", "Tailwind"],
+    github: "https://github.com/ninju10",
+    live: "#",
+    color: "#06B6D4",
+    featured: true,
+  },
+  {
+    title: "NepalWeather",
+    description: "A beautiful weather app focused on Nepal's regions — shows real-time weather, forecasts, and trekking route advisories.",
+    tech: ["React", "OpenWeather API", "Framer Motion"],
+    github: "https://github.com/ninju10",
+    live: "#",
+    color: "#10B981",
+    featured: false,
+  },
+  {
+    title: "PixelPortfolio",
+    description: "A pixel-art themed portfolio generator where developers input their details and get a retro-styled site output instantly.",
+    tech: ["React", "Canvas API", "Tailwind", "Vite"],
+    github: "https://github.com/ninju10",
+    live: "#",
+    color: "#F59E0B",
+    featured: false,
+  },
+];
