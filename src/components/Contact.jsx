@@ -1,138 +1,227 @@
-import { useState, memo } from "react";
-import { motion } from "framer-motion";
-import { Send, Mail, MapPin, Phone, Github, Linkedin, Facebook, Instagram, CheckCircle } from "lucide-react";
+import { memo, useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Send, Mail, MapPin } from "lucide-react";
+import { SectionHeading, Panel, CartoonButton, SpeechBubble } from "./ui";
+import { SleepyMoonSVG } from "./art";
+import { profile, socials } from "../data/profile";
+import { useReducedMotionPref } from "../hooks";
+import { useSfx } from "../context/SoundContext";
 
-const G = "linear-gradient(90deg, var(--cyan), hsl(var(--primary)))";
-const fadeInUp = (d=0) => ({ initial:{opacity:0,y:24}, whileInView:{opacity:1,y:0}, viewport:{once:true}, transition:{duration:.6,delay:d,ease:[.22,1,.36,1]} });
+/* Mini rocket used in the launch animation */
+const MiniRocket = ({ size = 60 }) => (
+  <svg viewBox="0 0 60 100" width={size} height={size * 1.66} aria-hidden="true">
+    <path d="M30 4 C44 20 46 44 44 66 L16 66 C14 44 16 20 30 4 Z" fill="#E9EDFF" stroke="var(--ink)" strokeWidth="4" strokeLinejoin="round" />
+    <circle cx="30" cy="32" r="8" fill="var(--cyan)" stroke="var(--ink)" strokeWidth="3.5" />
+    <path d="M16 52 L4 74 L18 66 Z" fill="var(--pink)" stroke="var(--ink)" strokeWidth="3.5" strokeLinejoin="round" />
+    <path d="M44 52 L56 74 L42 66 Z" fill="var(--pink)" stroke="var(--ink)" strokeWidth="3.5" strokeLinejoin="round" />
+    <path d="M20 66 L30 92 L40 66 Z" fill="var(--orange)" stroke="var(--ink)" strokeWidth="3.5" strokeLinejoin="round" />
+    <path d="M25 66 L30 82 L35 66 Z" fill="var(--yellow)" />
+  </svg>
+);
 
-const socials = [
-  { Icon:Github,    href:"https://github.com/ninju10",         label:"GitHub"    },
-  { Icon:Linkedin,  href:"https://linkedin.com/in/nischalkc",  label:"LinkedIn"  },
-  { Icon:Facebook,  href:"https://facebook.com/nischalkc",     label:"Facebook"  },
-  { Icon:Instagram, href:"https://instagram.com/nischal_kc10", label:"Instagram" },
-];
+/* CONTACT // SEND A TRANSMISSION
+   Honest by design: there is no backend attached. Submitting validates the
+   form, plays the launch sequence, then opens the visitor's own email app
+   with the message pre-filled via a mailto link. */
+const Contact = memo(() => {
+  const reduced = useReducedMotionPref();
+  const { play } = useSfx();
+  const [form, setForm] = useState({ name: "", email: "", message: "" });
+  const [errors, setErrors] = useState({});
+  const [phase, setPhase] = useState("idle"); // idle | launching | sent
 
-export const Contact = memo(() => {
-  const [form,      setForm]      = useState({ name:"", email:"", message:"" });
-  const [submitted, setSubmitted] = useState(false);
-  const [focused,   setFocused]   = useState(null);
+  const change = (e) => {
+    setForm((f) => ({ ...f, [e.target.name]: e.target.value }));
+    setErrors((er) => ({ ...er, [e.target.name]: undefined }));
+  };
 
-  const handleChange = e => setForm(f => ({ ...f, [e.target.name]: e.target.value }));
-  const handleSubmit = e => { e.preventDefault(); setTimeout(() => setSubmitted(true), 400); };
+  const validate = () => {
+    const er = {};
+    if (!form.name.trim()) er.name = "Every pilot needs a name.";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) er.email = "That frequency doesn't look like an email.";
+    if (form.message.trim().length < 5) er.message = "Give the transmission a little more signal.";
+    setErrors(er);
+    return Object.keys(er).length === 0;
+  };
+
+  const submit = (e) => {
+    e.preventDefault();
+    if (!validate()) return;
+    play("send");
+    const mailto = `mailto:${profile.email}?subject=${encodeURIComponent(`Transmission from ${form.name}`)}&body=${encodeURIComponent(`${form.message}\n\n— ${form.name} (${form.email})`)}`;
+    const finish = () => {
+      setPhase("sent");
+      window.location.href = mailto;
+    };
+    if (reduced) return finish();
+    setPhase("launching");
+    setTimeout(finish, 1500);
+  };
+
+  const inputStyle = (bad) => ({
+    width: "100%",
+    padding: "12px 16px",
+    borderRadius: 16,
+    background: "var(--panel-2)",
+    color: "var(--text)",
+    border: `3px solid ${bad ? "var(--pink)" : "var(--ink)"}`,
+    boxShadow: "3px 3px 0 var(--shadow)",
+    fontFamily: "var(--font-body)",
+    fontSize: 14,
+    outline: "none",
+  });
 
   return (
-    <section id="contact" className="relative z-10 py-16 md:py-24 px-5 sm:px-8 md:px-16 max-w-5xl mx-auto">
-      <motion.div {...fadeInUp(0)} className="text-center mb-12 md:mb-16">
-        <span className="inline-block text-xs font-bold tracking-[0.45em] uppercase text-primary mb-4
-                         px-4 py-1.5 rounded-full border border-primary/25 bg-primary/10">
-          Get In Touch
-        </span>
-        <h2 className="text-3xl md:text-5xl lg:text-6xl font-black text-foreground">
-          Let's{" "}
-          <span style={{ background:G, WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent", backgroundClip:"text" }}>
-            Connect
-          </span>
-        </h2>
-        <div className="h-[2px] w-14 mx-auto mt-3 rounded-full" style={{ background:G }} />
-      </motion.div>
+    <section id="contact" className="relative z-10 py-20 md:py-28 px-5 sm:px-8 md:px-16 max-w-5xl mx-auto" aria-label="Contact">
+      <div className="absolute right-2 top-10 anim-bob-slow hidden md:block" aria-hidden="true">
+        <SleepyMoonSVG size={64} />
+      </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-14 items-start">
+      <SectionHeading
+        eyebrow="CONTACT // SEND A TRANSMISSION"
+        title="Deep-space comms"
+        sub="No backend hooked up here — launching a transmission opens your own email app with the message pre-filled."
+        color="var(--purple)"
+      />
 
-        {/* Contact info — email, location, availability */}
-        <motion.div {...fadeInUp(0.1)} className="space-y-4">
-          {[
-            { Icon:Mail,  label:"Email",     value:"kcnischal255@gmail.com", href:"mailto:kcnischal255@gmail.com" },
-            { Icon:MapPin,label:"Location",  value:"Kathmandu, Nepal",       href:"#" },
-            { Icon:Phone, label:"Available", value:"Mon–Fri, 9AM–6PM NPT",   href:"#" },
-          ].map(({ Icon, label, value, href }) => (
-            <a key={label} href={href} className="flex items-center gap-3 group">
-              <div className="w-10 h-10 md:w-11 md:h-11 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0
-                              group-hover:border-primary/50 group-hover:bg-primary/20"
-                style={{ transition:"background .3s,border-color .3s" }}>
-                <Icon size={16} className="text-primary" />
+      <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.2fr] gap-8 items-start">
+        {/* -------- station info -------- */}
+        <motion.div
+          initial={{ opacity: 0, y: 26 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: "-60px" }}
+          transition={{ type: "spring", stiffness: 200, damping: 18 }}
+        >
+          <Panel accent="var(--cyan)" className="p-6" tilt={-0.7}>
+            <p className="ui-label text-[10px] mb-4 flex items-center gap-2" style={{ color: "var(--muted)" }}>
+              <span className="w-2 h-2 rounded-full" style={{ background: "var(--green)", animation: reduced ? "none" : "blink-light 1.3s infinite" }} />
+              Station online
+            </p>
+            {[
+              { Icon: Mail, label: "Frequency", value: profile.email, href: `mailto:${profile.email}` },
+              { Icon: MapPin, label: "Home base", value: profile.location },
+            ].map(({ Icon, label, value, href }) => (
+              <div key={label} className="flex items-center gap-3 py-2.5">
+                <span className="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0" style={{ background: "var(--cyan)", border: "3px solid var(--ink)" }}>
+                  <Icon size={16} style={{ color: "var(--ink)" }} />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[10px] ui-label" style={{ color: "var(--muted)" }}>{label}</p>
+                  {href ? (
+                    <a href={href} className="text-sm font-bold break-all" style={{ color: "var(--text)" }}>{value}</a>
+                  ) : (
+                    <p className="text-sm font-bold" style={{ color: "var(--text)" }}>{value}</p>
+                  )}
+                </div>
               </div>
-              <div className="text-left min-w-0">
-                <p className="text-[10px] text-muted-foreground uppercase tracking-widest">{label}</p>
-                <p className="font-semibold text-foreground text-sm truncate">{value}</p>
-              </div>
-            </a>
-          ))}
-
-          <div className="pt-1">
-            <p className="text-[10px] text-muted-foreground uppercase tracking-widest mb-3">Find me on</p>
-            <div className="flex gap-2 flex-wrap">
+            ))}
+            <p className="text-[10px] ui-label mt-4 mb-2.5" style={{ color: "var(--muted)" }}>Other channels</p>
+            <div className="flex gap-2.5 flex-wrap">
               {socials.map(({ Icon, href, label }) => (
-                <a key={label} href={href} target="_blank" rel="noopener noreferrer" aria-label={label}
-                  className="w-10 h-10 rounded-xl bg-card border border-border flex items-center justify-center
-                             text-muted-foreground hover:text-primary hover:border-primary/50 hover:scale-110"
-                  style={{ transition:"border-color .3s,color .3s,transform .25s" }}>
+                <motion.a
+                  key={label}
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={label}
+                  whileHover={{ y: -3, rotate: 5, scale: 1.1 }}
+                  className="w-10 h-10 rounded-xl flex items-center justify-center"
+                  style={{ background: "var(--panel-2)", border: "3px solid var(--ink)", boxShadow: "2.5px 2.5px 0 var(--shadow)", color: "var(--text)" }}
+                >
                   <Icon size={16} />
-                </a>
+                </motion.a>
               ))}
             </div>
-          </div>
-
-          {/* Freelance availability indicator */}
-          <div className="flex items-center gap-3 py-3 px-4 rounded-2xl w-fit bg-green-500/10 border border-green-500/20">
-            <span className="relative flex h-3 w-3 shrink-0" aria-hidden="true">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75" />
-              <span className="relative inline-flex h-3 w-3 rounded-full bg-green-500" />
-            </span>
-            <span className="text-sm font-semibold text-green-400">Available for freelance work</span>
-          </div>
+          </Panel>
         </motion.div>
 
-        {/* Contact form */}
-        <motion.div {...fadeInUp(0.15)}>
-          {submitted ? (
-            <motion.div initial={{ scale:.85, opacity:0 }} animate={{ scale:1, opacity:1 }}
-              className="flex flex-col items-center justify-center py-16 text-center"
-              role="status" aria-live="polite">
-              <CheckCircle size={56} className="text-green-400 mb-4" />
-              <h3 className="text-2xl font-bold text-foreground mb-2">Message Sent!</h3>
-              <p className="text-muted-foreground text-sm">Thanks for reaching out. I'll get back to you soon.</p>
-              <button onClick={() => { setSubmitted(false); setForm({ name:"", email:"", message:"" }); }}
-                className="mt-5 text-sm text-primary hover:underline">Send another message</button>
-            </motion.div>
-          ) : (
-            <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-              {[
-                { name:"name",  label:"Your Name",     type:"text",  ph:"Nischal KC"        },
-                { name:"email", label:"Email Address", type:"email", ph:"hello@example.com" },
-              ].map(f => (
-                <div key={f.name}>
-                  <label htmlFor={f.name} className="block text-[10px] font-bold tracking-widest uppercase text-muted-foreground mb-2">{f.label}</label>
-                  <input id={f.name} type={f.type} name={f.name} value={form[f.name]} onChange={handleChange}
-                    onFocus={() => setFocused(f.name)} onBlur={() => setFocused(null)}
-                    placeholder={f.ph} required autoComplete={f.name}
-                    className={`w-full px-4 py-3 rounded-xl bg-card text-foreground
-                                placeholder:text-muted-foreground/50 outline-none border text-sm
-                                ${focused===f.name ? "border-primary shadow-[0_0_0_3px_hsl(var(--primary)/0.15)]" : "border-border"}`}
-                    style={{ transition:"border-color .2s,box-shadow .2s" }} />
-                </div>
-              ))}
-              <div>
-                <label htmlFor="message" className="block text-[10px] font-bold tracking-widest uppercase text-muted-foreground mb-2">Message</label>
-                <textarea id="message" name="message" value={form.message} onChange={handleChange}
-                  onFocus={() => setFocused("message")} onBlur={() => setFocused(null)}
-                  placeholder="Tell me about your project..." required rows={5}
-                  className={`w-full px-4 py-3 rounded-xl bg-card text-foreground text-sm
-                              placeholder:text-muted-foreground/50 outline-none resize-none border
-                              ${focused==="message" ? "border-primary shadow-[0_0_0_3px_hsl(var(--primary)/0.15)]" : "border-border"}`}
-                  style={{ transition:"border-color .2s,box-shadow .2s" }} />
-              </div>
-              <motion.button type="submit" whileHover={{ scale:1.02 }} whileTap={{ scale:.97 }}
-                className="w-full py-3.5 rounded-full font-bold text-white flex items-center justify-center gap-2 text-sm"
-                style={{ background:G, transition:"box-shadow .3s" }}
-                onMouseEnter={e => e.currentTarget.style.boxShadow="0 0 24px var(--cyan-glow)"}
-                onMouseLeave={e => e.currentTarget.style.boxShadow="none"}>
-                <Send size={15} /> Send Message
-              </motion.button>
-            </form>
-          )}
+        {/* -------- transmission console -------- */}
+        <motion.div
+          initial={{ opacity: 0, y: 26 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: "-60px" }}
+          transition={{ type: "spring", stiffness: 200, damping: 18, delay: 0.08 }}
+        >
+          <Panel accent="var(--purple)" className="p-6 md:p-7 relative overflow-hidden" tilt={0.5}>
+            <AnimatePresence mode="wait">
+              {phase === "launching" ? (
+                <motion.div key="launch" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+                  className="py-14 flex flex-col items-center" role="status" aria-live="polite">
+                  {/* capsule → rocket → away */}
+                  <motion.div
+                    initial={{ y: 40, scale: 0.6 }}
+                    animate={{ y: [-0, -10, -220], scale: [0.8, 1, 1], transition: { duration: 1.4, times: [0, 0.35, 1], ease: [0.5, 0, 0.9, 0.4] } }}
+                  >
+                    <MiniRocket />
+                  </motion.div>
+                  <motion.div initial={{ opacity: 1 }} animate={{ opacity: [1, 0.4, 1] }} transition={{ duration: 0.5, repeat: 3 }}
+                    className="mt-2 text-2xl" aria-hidden="true">💫</motion.div>
+                  <p className="mt-3 text-sm font-bold" style={{ color: "var(--muted)" }}>Encoding message into an energy capsule…</p>
+                </motion.div>
+              ) : phase === "sent" ? (
+                <motion.div key="sent" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }}
+                  transition={{ type: "spring", stiffness: 260, damping: 16 }}
+                  className="py-12 text-center" role="status" aria-live="polite">
+                  <div className="text-5xl mb-3" aria-hidden="true">📡</div>
+                  <h3 className="text-2xl font-extrabold display-outline mb-2" style={{ color: "var(--green)" }}>
+                    Transmission sent successfully!
+                  </h3>
+                  <p className="text-sm max-w-sm mx-auto" style={{ color: "var(--muted)" }}>
+                    Your email app should be open with the message ready — just hit send there. If it didn't open, write to{" "}
+                    <a href={`mailto:${profile.email}`} className="font-bold underline" style={{ color: "var(--cyan)" }}>{profile.email}</a>.
+                  </p>
+                  <div className="mt-6">
+                    <CartoonButton onClick={() => { setPhase("idle"); setForm({ name: "", email: "", message: "" }); }} color="var(--yellow)">
+                      Compose another
+                    </CartoonButton>
+                  </div>
+                </motion.div>
+              ) : (
+                <motion.form key="form" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onSubmit={submit} noValidate>
+                  <div className="space-y-4">
+                    <div>
+                      <label htmlFor="c-name" className="block ui-label text-[10px] font-bold mb-2" style={{ color: "var(--muted)" }}>Pilot name</label>
+                      <input id="c-name" name="name" type="text" autoComplete="name" value={form.name} onChange={change}
+                        placeholder="Your name" style={inputStyle(errors.name)}
+                        aria-invalid={!!errors.name} aria-describedby={errors.name ? "c-name-err" : undefined} />
+                      {errors.name && <p id="c-name-err" className="text-xs font-bold mt-1.5" style={{ color: "var(--pink)" }}>{errors.name}</p>}
+                    </div>
+                    <div>
+                      <label htmlFor="c-email" className="block ui-label text-[10px] font-bold mb-2" style={{ color: "var(--muted)" }}>Return frequency (email)</label>
+                      <input id="c-email" name="email" type="email" autoComplete="email" value={form.email} onChange={change}
+                        placeholder="you@example.com" style={inputStyle(errors.email)}
+                        aria-invalid={!!errors.email} aria-describedby={errors.email ? "c-email-err" : undefined} />
+                      {errors.email && <p id="c-email-err" className="text-xs font-bold mt-1.5" style={{ color: "var(--pink)" }}>{errors.email}</p>}
+                    </div>
+                    <div>
+                      <label htmlFor="c-msg" className="block ui-label text-[10px] font-bold mb-2" style={{ color: "var(--muted)" }}>Transmission</label>
+                      <textarea id="c-msg" name="message" rows={5} value={form.message} onChange={change}
+                        placeholder="Tell me about your idea, project or mission…" style={{ ...inputStyle(errors.message), resize: "vertical" }}
+                        aria-invalid={!!errors.message} aria-describedby={errors.message ? "c-msg-err" : undefined} />
+                      {errors.message && <p id="c-msg-err" className="text-xs font-bold mt-1.5" style={{ color: "var(--pink)" }}>{errors.message}</p>}
+                    </div>
+                    <motion.button
+                      type="submit"
+                      whileHover={{ scale: 1.03, rotate: -0.6 }}
+                      whileTap={{ scale: 0.95 }}
+                      className="w-full py-3.5 rounded-full font-extrabold text-sm flex items-center justify-center gap-2 cursor-pointer"
+                      style={{ background: "var(--purple)", color: "#fff", border: "3px solid var(--ink)", boxShadow: "4px 4px 0 var(--shadow)", fontFamily: "var(--font-display)" }}
+                    >
+                      <Send size={15} /> Launch transmission
+                    </motion.button>
+                    <p className="text-[11px] text-center" style={{ color: "var(--muted)" }}>
+                      This console opens your email app — nothing is stored on this site.
+                    </p>
+                  </div>
+                </motion.form>
+              )}
+            </AnimatePresence>
+          </Panel>
         </motion.div>
       </div>
     </section>
   );
 });
 Contact.displayName = "Contact";
+
+export default Contact;

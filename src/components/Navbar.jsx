@@ -1,103 +1,128 @@
-import { useState, useEffect } from "react";
+import { useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Menu, X } from "lucide-react";
+import { Menu, X, Rocket } from "lucide-react";
+import { useActiveSection } from "../hooks";
+import { useSfx } from "../context/SoundContext";
 
 const links = [
-  { name:"Home",     href:"#home",     id:"home"     },
-  { name:"About",    href:"#about",    id:"about"    },
-  { name:"Skills",   href:"#skills",   id:"skills"   },
-  { name:"Projects", href:"#projects", id:"projects" },
-  { name:"Contact",  href:"#contact",  id:"contact"  },
+  { name: "Home", id: "home", color: "var(--yellow)" },
+  { name: "Profile", id: "about", color: "var(--cyan)" },
+  { name: "Skills", id: "skills", color: "var(--green)" },
+  { name: "Journey", id: "journey", color: "var(--blue)" },
+  { name: "Projects", id: "projects", color: "var(--pink)" },
+  { name: "GitHub", id: "github", color: "var(--orange)" },
+  { name: "Contact", id: "contact", color: "var(--purple)" },
 ];
 
+/* Destination-map navigation: a dotted travel path connects the stops,
+   the active stop glows and carries a tiny spaceship icon. Mobile: a
+   control-screen panel slides open. */
 const Navbar = () => {
-  const [scrolled,  setScrolled]  = useState(false);
-  const [active,    setActive]    = useState("home");
-  const [menuOpen,  setMenuOpen]  = useState(false);
+  const ids = useMemo(() => links.map((l) => l.id), []);
+  const active = useActiveSection(ids);
+  const [open, setOpen] = useState(false);
+  const { play } = useSfx();
 
-  /* Highlight active section based on scroll position */
-  useEffect(() => {
-    const onScroll = () => {
-      setScrolled(window.scrollY > 50);
-      for (let i = links.length - 1; i >= 0; i--) {
-        const el = document.getElementById(links[i].id);
-        if (el && window.scrollY >= el.offsetTop - 200) { setActive(links[i].id); break; }
-      }
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-
-  const handleNav = (href, id) => {
-    setActive(id);
-    setMenuOpen(false);
-    document.querySelector(href)?.scrollIntoView({ behavior:"smooth" });
+  const go = (id) => {
+    play("select");
+    setOpen(false);
+    document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
   };
-
-  const navBg = scrolled
-    ? "bg-background/85 backdrop-blur-xl border border-border shadow-lg shadow-primary/10"
-    : "bg-white/5 backdrop-blur-md border border-white/10";
 
   return (
     <>
+      {/* Desktop map */}
       <motion.nav
-        initial={{ y:-80, opacity:0 }}
-        animate={{ y:0, opacity:1 }}
-        transition={{ duration:.6, ease:"easeOut" }}
+        initial={{ y: -80, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        transition={{ type: "spring", stiffness: 120, damping: 16, delay: 0.2 }}
         aria-label="Main navigation"
-        className={`fixed top-4 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-full ${navBg}`}
-        style={{ transition:"background .3s,box-shadow .3s" }}>
-
-        {/* Desktop pill nav */}
-        <ul className="hidden md:flex gap-1 items-center" role="list">
-          {links.map(link => (
-            <li key={link.name}>
-              <button onClick={() => handleNav(link.href, link.id)}
-                aria-current={active === link.id ? "page" : undefined}
-                className={`relative px-4 py-2 text-sm font-medium rounded-full transition-colors duration-200
-                            ${active===link.id ? "text-white" : "text-muted-foreground hover:text-foreground"}`}>
-                {active===link.id && (
-                  <motion.span layoutId="nav-pill"
-                    className="absolute inset-0 bg-primary rounded-full"
-                    style={{ zIndex:-1 }}
-                    transition={{ type:"spring", stiffness:300, damping:30 }} />
-                )}
-                {link.name}
-              </button>
-            </li>
-          ))}
+        className="fixed top-4 left-1/2 -translate-x-1/2 z-[70] hidden md:block comic-panel"
+        style={{ borderRadius: 999, padding: "8px 14px", borderTopWidth: 3 }}
+      >
+        {/* dotted travel path behind the stops */}
+        <svg className="absolute left-8 right-8 top-1/2 -translate-y-1/2 pointer-events-none" height="4" width="calc(100% - 64px)" aria-hidden="true">
+          <line x1="0" y1="2" x2="100%" y2="2" stroke="var(--line)" strokeWidth="3" strokeDasharray="2 8" strokeLinecap="round"
+            style={{ animation: "dash-travel 2.2s linear infinite" }} />
+        </svg>
+        <ul className="relative flex items-center gap-1" role="list">
+          {links.map((l) => {
+            const isActive = active === l.id;
+            return (
+              <li key={l.id}>
+                <motion.button
+                  onClick={() => go(l.id)}
+                  aria-current={isActive ? "page" : undefined}
+                  whileHover={{ y: -3, scale: 1.05 }}
+                  whileTap={{ scale: 0.92 }}
+                  animate={isActive ? { y: [0, -2, 0] } : { y: 0 }}
+                  transition={isActive ? { y: { duration: 1.6, repeat: Infinity, ease: "easeInOut" } } : {}}
+                  className="relative flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[13px] font-extrabold cursor-pointer"
+                  style={{
+                    fontFamily: "var(--font-display)",
+                    background: isActive ? l.color : "transparent",
+                    color: isActive ? "var(--ink)" : "var(--muted)",
+                    border: isActive ? "2.5px solid var(--ink)" : "2.5px solid transparent",
+                    boxShadow: isActive ? `2.5px 2.5px 0 var(--shadow), 0 0 16px ${l.color}` : "none",
+                    transition: "background .25s, color .25s, box-shadow .25s",
+                  }}
+                >
+                  {isActive && <Rocket size={13} aria-hidden="true" />}
+                  {l.name}
+                </motion.button>
+              </li>
+            );
+          })}
         </ul>
-
-        {/* Mobile hamburger toggle */}
-        <button className="md:hidden text-foreground p-1" onClick={() => setMenuOpen(o => !o)}
-          aria-label={menuOpen ? "Close menu" : "Open menu"}
-          aria-expanded={menuOpen}>
-          {menuOpen ? <X size={20} /> : <Menu size={20} />}
-        </button>
       </motion.nav>
 
-      {/* Mobile dropdown menu */}
+      {/* Mobile toggle */}
+      <motion.button
+        initial={{ y: -60, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        onClick={() => { play("click"); setOpen((o) => !o); }}
+        aria-label={open ? "Close navigation" : "Open navigation"}
+        aria-expanded={open}
+        className="fixed top-4 right-4 z-[80] md:hidden comic-panel flex items-center justify-center cursor-pointer"
+        style={{ width: 46, height: 46, borderRadius: 16, background: "var(--yellow)", color: "var(--ink)", borderTopWidth: 3 }}
+      >
+        {open ? <X size={22} /> : <Menu size={22} />}
+      </motion.button>
+
+      {/* Mobile control screen */}
       <AnimatePresence>
-        {menuOpen && (
-          <motion.div
-            initial={{ opacity:0, y:-10, scale:.97 }}
-            animate={{ opacity:1, y:0, scale:1 }}
-            exit={{ opacity:0, y:-10, scale:.97 }}
-            transition={{ duration:.2, ease:[.22,1,.36,1] }}
-            className="fixed top-16 left-4 right-4 z-50 bg-card/95 backdrop-blur-xl
-                       border border-border rounded-2xl shadow-2xl p-3"
-            role="menu">
-            {links.map(link => (
-              <button key={link.name} onClick={() => handleNav(link.href, link.id)}
-                role="menuitem"
-                className={`flex w-full items-center px-4 py-3 rounded-xl text-sm font-medium transition-colors
-                            ${active===link.id
-                              ? "bg-primary text-white"
-                              : "text-muted-foreground hover:text-foreground hover:bg-white/5"}`}>
-                {link.name}
+        {open && (
+          <motion.nav
+            initial={{ opacity: 0, y: -18, scale: 0.94 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -18, scale: 0.94 }}
+            transition={{ type: "spring", stiffness: 300, damping: 24 }}
+            aria-label="Mobile navigation"
+            className="fixed top-16 left-4 right-4 z-[75] md:hidden comic-panel p-3"
+            style={{ borderTopColor: "var(--cyan)" }}
+          >
+            <p className="ui-label text-[10px] px-2 pt-1 pb-2 flex items-center gap-2" style={{ color: "var(--muted)" }}>
+              <span className="inline-block w-2 h-2 rounded-full" style={{ background: "var(--green)", animation: "blink-light 1.4s infinite" }} />
+              Destination map
+            </p>
+            {links.map((l) => (
+              <button
+                key={l.id}
+                onClick={() => go(l.id)}
+                className="flex w-full items-center gap-3 px-3 py-3 rounded-2xl font-extrabold text-sm cursor-pointer"
+                style={{
+                  fontFamily: "var(--font-display)",
+                  background: active === l.id ? l.color : "transparent",
+                  color: active === l.id ? "var(--ink)" : "var(--text)",
+                  border: active === l.id ? "2.5px solid var(--ink)" : "2.5px solid transparent",
+                }}
+              >
+                <span className="w-3 h-3 rounded-full shrink-0" style={{ background: l.color, border: "2px solid var(--ink)" }} />
+                {l.name}
+                {active === l.id && <Rocket size={14} className="ml-auto" aria-hidden="true" />}
               </button>
             ))}
-          </motion.div>
+          </motion.nav>
         )}
       </AnimatePresence>
     </>
